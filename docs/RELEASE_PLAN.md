@@ -17,12 +17,14 @@ User confirmed active Apple Developer subscription. User changed iPhone and no l
 - Save failures in edit/delete/consume/quantity flows report errors and roll back. Negative/nonfinite planning inputs cannot be saved from forms. OCR failure preserves an already selected expiry.
 - Notifications rebuild chronologically with a 60-request budget on foreground, successful mutations, import and language change; scheduling errors are visible. This is not a background delivery guarantee.
 - Minimum deployment target changed from 26.5 to iOS 17 (SwiftData baseline), subject to full build/device verification.
-- GitHub Actions definition: planning checks, backup + SwiftData checks, simulator build. Availability and execution are not assumed until run results are observed.
+- GitHub Actions definition: planning checks, backup + SwiftData checks, simulator build. Observed CI results are recorded below.
 
 ## Verification evidence
 - Baseline b65ca5e: user ran `Passed 28 planning checks` on Mac. This predates the release candidate.
-- Current candidate: local Swift syntax parsing, shell syntax and plist parsing only until CI/Mac results are captured.
-- New `scripts/test-backup.sh`: format roundtrip, exact photo bytes and expiry, Unicode, optional profile, invalid values/version/category/duplicates, zero stock, actual SwiftData restore, repeated restore without overwrites, invalid photo rejection and unchanged store. Mac-only; not yet executed in this session.
+- Candidate ed3c18f: GitHub Actions run 46500129036 on macOS 15 / Xcode 16.4 passed 28 planning checks, 22 backup/SwiftData checks and the complete iOS Simulator build. Local Swift syntax, shell syntax and privacy plist checks also passed.
+- `scripts/test-backup.sh`: 22 checks passed in CI, including corrupt-photo rejection after correcting ImageIO validation.
+- `scripts/test-migration.sh`: separate-process legacy disk fixture and current-schema reopen twice, with 7 assertions each time. Run 46500471839 is queued as of this ledger update.
+- Existing OCR Vision Sendable warnings remain; simulator build succeeded. Review OCR concurrency before release.
 - No iPhone, signing identities or App Store Connect session are available in this workspace. No archive/upload/submission has happened.
 
 ## Required acceptance before TestFlight
