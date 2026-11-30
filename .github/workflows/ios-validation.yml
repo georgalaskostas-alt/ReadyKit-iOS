@@ -1,9 +1,14 @@
 name: ReadyKit validation
 on:
-  push:
-    branches: ["release/app-store-foundation"]
   pull_request:
     branches: ["feature/initial-ui", "main"]
+    paths:
+      - "ReadyKit/**"
+      - "ReadyKit.xcodeproj/**"
+      - "Tests/**"
+      - "scripts/**"
+      - ".github/workflows/ios-validation.yml"
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -18,5 +23,7 @@ jobs:
         run: bash scripts/test-planning.sh
       - name: Backup and SwiftData restore checks
         run: bash scripts/test-backup.sh
+      - name: Legacy disk migration checks
+        run: bash scripts/test-migration.sh
       - name: Build simulator app
         run: xcodebuild -project ReadyKit.xcodeproj -scheme ReadyKit -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
