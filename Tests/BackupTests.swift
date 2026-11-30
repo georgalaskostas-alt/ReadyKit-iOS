@@ -13,7 +13,7 @@ struct BackupTests {
         }
         let source = EmergencyItem(name: "Νερό", category: .water, quantity: 6, expirationDate: Date(timeIntervalSince1970: 2_000_000_000), notes: "Δοκιμή", barcode: "5200000000000", litersPerUnit: 1.5)
         // Valid one-pixel PNG, kept byte-for-byte across transfer.
-        source.photoData = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6xs8AAAAASUVORK5CYII=")!
+        source.photoData = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC")!
         source.requiresCookingRaw = "no"
         source.requiresRefrigerationRaw = "no"
         let backup = InventoryBackup(items: [BackupItem(source)])

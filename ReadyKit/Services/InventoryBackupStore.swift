@@ -47,7 +47,16 @@ enum InventoryBackupStore {
         let existing = try context.fetch(FetchDescriptor<EmergencyItem>())
         let incoming = backup.newItems(existingIDs: Set(existing.map(\.id)))
         for record in incoming {
-            if let data = record.photoData, CGImageSourceCreateWithData(data as CFData, nil) == nil { throw BackupError.invalidContents }
+            if let data = record.photoData {
+                guard let image = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(image) > 0,
+                      let properties = CGImageSourceCopyPropertiesAtIndex(image, 0, nil) as? [CFString: Any],
+                      let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
+                      let height = properties[kCGImagePropertyPixelHeight] as? NSNumber,
+                      width.doubleValue > 0, height.doubleValue > 0,
+                      width.doubleValue * height.doubleValue <= 100_000_000,
+                      CGImageSourceCreateThumbnailAtIndex(image, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 1024] as CFDictionary) != nil
+                else { throw BackupError.invalidContents }
+            }
         }
         do {
             for record in incoming { context.insert(record.makeItem()) }
