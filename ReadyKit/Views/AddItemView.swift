@@ -5,6 +5,7 @@ import PhotosUI
 struct AddItemView: View {
     @Environment(\.dismiss) private var dismiss; @Environment(\.modelContext) private var modelContext
     @AppStorage("appLanguage") private var appLanguage = AppLanguage.greek.rawValue; @Query private var existingItems: [EmergencyItem]
+    @AppStorage("onlineProductLookup") private var onlineLookup = false
     @State private var cooking = "unknown"
     @State private var refrigeration = "unknown"
     @State private var allergens = ""
@@ -26,6 +27,8 @@ struct AddItemView: View {
                 Picker(t("Κατηγορία", "Category"), selection: $category) { ForEach(ItemCategory.allCases) { c in Label(categoryName(c), systemImage: c.symbol).tag(c) } }
             }
             Section(t("Barcode", "Barcode")) {
+                Toggle(t("Online αναζήτηση προϊόντων", "Online product lookup"), isOn: $onlineLookup)
+                Text(t("Αν ενεργοποιηθεί, ο κωδικός αποστέλλεται στο Open Food Facts και φορτώνεται η φωτογραφία του προϊόντος. Έλεγξε τα στοιχεία στην ετικέτα.", "When enabled, the barcode is sent to Open Food Facts and the product photo is downloaded. Verify details against the label.")).font(.caption).foregroundStyle(.secondary)
                 HStack { TextField(t("Κωδικός barcode", "Barcode number"), text: $barcode).keyboardType(.numbersAndPunctuation); Button { showingScanner = true } label: { Image(systemName: "barcode.viewfinder").font(.title2) }.buttonStyle(.plain) }
                 Button { showingScanner = true } label: { Label(t("Σάρωση barcode", "Scan barcode"), systemImage: "camera.viewfinder") }
                 if !barcode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Button { Task { await lookupProduct() } } label: { HStack { Label(t("Εύρεση προϊόντος online", "Find product online"), systemImage: "sparkle.magnifyingglass"); Spacer(); if isLookingUpProduct { ProgressView() } } }.disabled(isLookingUpProduct) }
@@ -33,11 +36,11 @@ struct AddItemView: View {
             }
             Section(t("Ποσότητα", "Quantity")) { Stepper(t("Ποσότητα: \(quantity)", "Quantity: \(quantity)"), value: $quantity, in: 1...9999); TextField(t("Μονάδα (π.χ. τεμ., L, kg)", "Unit (e.g. pcs, L, kg)"), text: $unit) }
             if category == .water { Section(t("Υπολογισμός νερού", "Water calculation")) { TextField(t("Λίτρα ανά τεμάχιο", "Liters per item"), value: $litersPerUnit, format: .number).keyboardType(.decimalPad); LabeledContent(t("Συνολικό νερό", "Total water"), value: "\((litersPerUnit * Double(quantity)).formatted(.number.precision(.fractionLength(1)))) L") } }
-            if category == .food { Section(t("Υπολογισμός τροφίμων", "Food calculation")) { TextField(t("Θερμίδες ανά τεμάχιο", "Calories per item"), value: $caloriesPerUnit, format: .number).keyboardType(.decimalPad); LabeledContent(t("Συνολικές θερμίδες", "Total calories"), value: "\(Int(caloriesPerUnit * Double(quantity))) kcal") } }
+            if category == .food { Section(t("Υπολογισμός τροφίμων", "Food calculation")) { TextField(t("Θερμίδες ανά τεμάχιο", "Calories per item"), value: $caloriesPerUnit, format: .number).keyboardType(.decimalPad); LabeledContent(t("Συνολικές θερμίδες", "Total calories"), value: "\((caloriesPerUnit * Double(quantity)).formatted(.number.precision(.fractionLength(0)))) kcal") } }
             Section(t("Λήξη", "Expiration")) {
                 Button { showingExpiryCamera = true } label: { HStack { Label(t("Σάρωση ημερομηνίας λήξης", "Scan expiry date"), systemImage: "text.viewfinder"); Spacer(); if isRecognizingExpiry { ProgressView() } } }.disabled(isRecognizingExpiry)
                 Toggle(t("Έχει ημερομηνία λήξης", "Has expiration date"), isOn: $hasExpiration)
-                if hasExpiration { DatePicker(t("Ημερομηνία", "Date"), selection: $expirationDate, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date) }
+                if hasExpiration { DatePicker(t("Ημερομηνία", "Date"), selection: $expirationDate, displayedComponents: .date) }
                 else { Label(t("Δεν έχει οριστεί ημερομηνία λήξης", "Expiration date not set"), systemImage: "calendar.badge.questionmark").font(.footnote).foregroundStyle(.secondary) }
                 if let expiryMessage { Text(expiryMessage).font(.footnote).foregroundStyle(hasExpiration ? .green : .orange) }
             }
@@ -45,7 +48,7 @@ struct AddItemView: View {
             Section(t("Αποθήκευση", "Storage")) { TextField(t("Τοποθεσία", "Location"), text: $storageLocation); TextField(t("Σημειώσεις", "Notes"), text: $notes, axis: .vertical).lineLimit(3...6) }
         }
         .navigationTitle(t("Νέο προϊόν", "New Item")).navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Ακύρωση", "Cancel")) { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button(t("Αποθήκευση", "Save")) { saveOrCheckDuplicate() }.fontWeight(.semibold).disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) } }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Ακύρωση", "Cancel")) { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button(t("Αποθήκευση", "Save")) { saveOrCheckDuplicate() }.fontWeight(.semibold).disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !litersPerUnit.isFinite || litersPerUnit < 0 || !caloriesPerUnit.isFinite || caloriesPerUnit < 0) } }
         .task { guard !didAutoLookup else { return }; didAutoLookup = true; if !barcode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { await lookupProduct() } }
         .sheet(isPresented: $showingScanner) { BarcodeScannerSheet { barcode = $0; Task { await lookupProduct() } } }
         .alert(t("Η αποθήκευση απέτυχε", "Save failed"), isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
@@ -63,11 +66,13 @@ struct AddItemView: View {
     @MainActor private func recognizeExpiry(_ image: UIImage) async {
         isRecognizingExpiry = true; defer { isRecognizingExpiry = false }
         if let date = await ExpiryDateRecognizer.recognize(in: image) { expirationDate = date; hasExpiration = true; expiryMessage = t("Βρέθηκε: \(date.formatted(date: .numeric, time: .omitted)). Επιβεβαίωσε ότι είναι σωστή.", "Found: \(date.formatted(date: .numeric, time: .omitted)). Confirm it is correct.") }
-        else { hasExpiration = false; expiryMessage = t("Δεν αναγνωρίστηκε ημερομηνία. Δοκίμασε πιο κοντινή/καθαρή φωτογραφία ή βάλε τη χειροκίνητα.", "No date recognized. Try a closer, clearer photo or enter it manually.") }
+        else { expiryMessage = t("Δεν αναγνωρίστηκε ημερομηνία. Δοκίμασε πιο κοντινή/καθαρή φωτογραφία ή βάλε τη χειροκίνητα.", "No date recognized. Try a closer, clearer photo or enter it manually.") }
     }
 
     @MainActor private func lookupProduct() async {
+        guard onlineLookup else { lookupMessage = t("Ενεργοποίησε την online αναζήτηση ή καταχώρησε χειροκίνητα.", "Enable online lookup or enter details manually."); return }
         let code = barcode.trimmingCharacters(in: .whitespacesAndNewlines); guard !code.isEmpty, !isLookingUpProduct else { return }
+        duplicateItem = nil
         if let existing = existingItems.first(where: { !$0.barcode.isEmpty && $0.barcode == code }) { duplicateItem = existing; lookupMessage = t("Υπάρχει ήδη: \(existing.name) × \(existing.quantity)", "Already in inventory: \(existing.name) × \(existing.quantity)") }
         isLookingUpProduct = true; lookupSucceeded = false; if duplicateItem == nil { lookupMessage = t("Αναζήτηση προϊόντος…", "Looking up product…") }; defer { isLookingUpProduct = false }
         do {
@@ -88,3 +93,4 @@ struct AddItemView: View {
     private func addQuantity(to existing: EmergencyItem) { let oldQuantity = existing.quantity; let oldDate = existing.updatedAt; let oldPhoto = existing.photoData; existing.quantity += quantity; existing.updatedAt = .now; if let photoData { existing.photoData = photoData }; do { try modelContext.save() } catch { existing.quantity = oldQuantity; existing.updatedAt = oldDate; existing.photoData = oldPhoto; saveError = error.localizedDescription; return }; Task { await NotificationManager.shared.scheduleExpirationNotifications(for: existing) }; dismiss() }
     private func saveNewItem() { let item = EmergencyItem(name: name.trimmingCharacters(in: .whitespacesAndNewlines), category: category, quantity: quantity, unit: unit, expirationDate: hasExpiration ? expirationDate : nil, storageLocation: storageLocation, notes: notes, barcode: barcode, photoData: photoData, litersPerUnit: category == .water ? litersPerUnit : 0, caloriesPerUnit: category == .food ? caloriesPerUnit : 0); item.requiresCookingRaw = cooking; item.requiresRefrigerationRaw = refrigeration; item.allergenNotes = allergens; modelContext.insert(item); do { try modelContext.save() } catch { modelContext.delete(item); saveError = error.localizedDescription; return }; Task { await NotificationManager.shared.scheduleExpirationNotifications(for: item) }; dismiss() }
 }
+

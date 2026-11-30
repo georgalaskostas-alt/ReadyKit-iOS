@@ -1,0 +1,22 @@
+name: ReadyKit validation
+on:
+  push:
+    branches: ["release/app-store-foundation"]
+  pull_request:
+    branches: ["feature/initial-ui", "main"]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: xcodebuild -version
+      - name: Planning checks
+        run: bash scripts/test-planning.sh
+      - name: Backup and SwiftData restore checks
+        run: bash scripts/test-backup.sh
+      - name: Build simulator app
+        run: xcodebuild -project ReadyKit.xcodeproj -scheme ReadyKit -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
