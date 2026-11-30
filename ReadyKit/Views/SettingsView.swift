@@ -1,6 +1,9 @@
 import SwiftUI
+import SwiftData
 
 struct SettingsView: View {
+    @Environment(\.modelContext) private var modelContext
+    @AppStorage("notificationSchedulingFailed") private var schedulingFailed = false
     @AppStorage("protectedPeople") private var protectedPeople = 4
     @AppStorage("targetDays") private var targetDays = 90
     @AppStorage("appLanguage") private var appLanguage = AppLanguage.greek.rawValue
@@ -50,19 +53,34 @@ struct SettingsView: View {
                     Button(t("Ενεργοποίηση ειδοποιήσεων", "Enable notifications")) {
                         Task {
                             let granted = await NotificationManager.shared.requestAuthorization()
-                            notificationStatus = granted ? t("Ενεργές", "Enabled") : t("Δεν επιτράπηκαν", "Not allowed")
+                            if granted {
+                                do {
+                                    let count = try await NotificationManager.shared.refresh(context: modelContext)
+                                    notificationStatus = t("Προγραμματίστηκαν \(count)", "Scheduled \(count)")
+                                } catch { schedulingFailed = true; notificationStatus = t("Αποτυχία προγραμματισμού", "Scheduling failed") }
+                            } else { notificationStatus = t("Δεν επιτράπηκαν", "Not allowed") }
                         }
                     }
                     LabeledContent(t("Κατάσταση", "Status"), value: notificationStatus)
+                    if schedulingFailed { Text(t("Δεν ολοκληρώθηκε ο προγραμματισμός. Δοκίμασε ξανά.", "Scheduling did not complete. Please retry.")).foregroundStyle(.orange) }
+                    Text(t("Κρατούνται έως 60 προσεχείς ειδοποιήσεις στις 09:00. Άνοιγε την εφαρμογή τακτικά για ανανέωση. Οι ειδοποιήσεις εξαρτώνται από τις ρυθμίσεις iOS.", "Up to 60 upcoming reminders are queued at 09:00. Open the app regularly to refresh them. Delivery depends on iOS settings.")).font(.caption).foregroundStyle(.secondary)
+                }
+
+                Section(t("Δεδομένα & ιδιωτικότητα", "Data & privacy")) {
+                    NavigationLink { BackupView() } label: { Label(t("Backup & μεταφορά", "Backup & transfer"), systemImage: "externaldrive") }
+                    NavigationLink { PrivacyView() } label: { Label(t("Ιδιωτικότητα & πηγές", "Privacy & sources"), systemImage: "hand.raised") }
                 }
 
                 Section("ReadyKit") {
-                    LabeledContent(t("Έκδοση", "Version"), value: "1.0")
+                    LabeledContent(t("Έκδοση", "Version"), value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
                     Text(t("Τα δεδομένα αποθηκεύονται τοπικά στη συσκευή.", "Your data is stored locally on this device."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
             .navigationTitle(t("Ρυθμίσεις", "Settings"))
+            .onChange(of: appLanguage) { _, _ in
+                Task { do { _ = try await NotificationManager.shared.refresh(context: modelContext) } catch { schedulingFailed = true } }
+            }
             .id(appLanguage)
         }
     }
@@ -78,4 +96,5 @@ struct SettingsView: View {
         }
     }
 }
+
 

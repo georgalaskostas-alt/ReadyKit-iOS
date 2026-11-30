@@ -5,6 +5,7 @@ struct InventoryView: View {
     @Environment(\.modelContext) private var modelContext
     @AppStorage("appLanguage") private var appLanguage = AppLanguage.greek.rawValue
     @Query(sort: \EmergencyItem.name) private var items: [EmergencyItem]
+    @State private var persistenceError: String?
     @State private var searchText = ""
     @State private var showingAddItem = false
     @State private var editingItem: EmergencyItem?
@@ -81,13 +82,25 @@ struct InventoryView: View {
                 Button(t("Διαγραφή", "Delete"), role: .destructive) { delete(item) }
                 Button(t("Ακύρωση", "Cancel"), role: .cancel) { deletingItem = nil }
             } message: { item in Text(t("Το \(item.name) θα διαγραφεί οριστικά από το απόθεμα.", "\(item.name) will be permanently removed from your inventory.")) }
+            .alert(t("Η αλλαγή δεν αποθηκεύτηκε", "Change not saved"), isPresented: Binding(get: { persistenceError != nil }, set: { if !$0 { persistenceError = nil } })) {
+                Button("OK", role: .cancel) { persistenceError = nil }
+            } message: { Text(persistenceError ?? "") }
             .id(appLanguage)
         }
     }
 
     private func t(_ greek: String, _ english: String) -> String { appLanguage == AppLanguage.english.rawValue ? english : greek }
-    private func changeQuantity(_ item: EmergencyItem, by delta: Int) { item.quantity = max(1, item.quantity + delta); item.updatedAt = .now; try? modelContext.save() }
-    private func delete(_ item: EmergencyItem) { NotificationManager.shared.removeNotifications(for: item); modelContext.delete(item); try? modelContext.save(); deletingItem = nil }
+    private func changeQuantity(_ item: EmergencyItem, by delta: Int) {
+        item.quantity = max(0, item.quantity + delta); item.updatedAt = .now
+        do { try modelContext.save() } catch { modelContext.rollback(); persistenceError = error.localizedDescription; return }
+        Task { await NotificationManager.shared.scheduleExpirationNotifications(for: item) }
+    }
+    private func delete(_ item: EmergencyItem) {
+        modelContext.delete(item)
+        do { try modelContext.save() } catch { modelContext.rollback(); persistenceError = error.localizedDescription; return }
+        deletingItem = nil
+        Task { do { _ = try await NotificationManager.shared.refresh(context: modelContext) } catch { UserDefaults.standard.set(true, forKey: "notificationSchedulingFailed") } }
+    }
     private func categoryName(_ c: ItemCategory) -> String { switch c { case .water: return t("Νερό & Ροφήματα", "Water & Drinks"); case .food: return t("Τρόφιμα", "Food"); case .firstAid: return t("Πρώτες βοήθειες", "First Aid"); case .medication: return t("Φάρμακα", "Medication"); case .power: return t("Ρεύμα & Φωτισμός", "Power & Lighting"); case .hygiene: return t("Υγιεινή", "Hygiene"); case .tools: return t("Εξοπλισμός", "Equipment"); case .documents: return t("Έγγραφα", "Documents"); case .other: return t("Άλλο", "Other") } }
 }
 

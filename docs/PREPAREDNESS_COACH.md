@@ -41,3 +41,7 @@ Validation: Swift syntax parser and shell syntax checked in Linux. The 28 execut
 Device acceptance still required: update the existing installation without deleting it; confirm old inventory remains; scroll to the final Coach card above the dock; edit an incomplete item and verify the appropriate gap appears only when all amounts in that category are known; save/reopen profile and food metadata; exercise outage prompts; check Greek/English. Run the planning script and build in Xcode before release.
 
 Next milestone: reviewed offline event guidance, followed by a real sourced AI conversation with backend credentials and explicit data-sharing controls. No AI model is connected in this update.
+
+
+## Release preparation 2026-11-30
+See `docs/RELEASE_PLAN.md` for the authoritative release gates and evidence ledger. The owner confirmed 28 planning checks passed on Mac for b65ca5e. The new candidate adds portable backup/restore and privacy/reliability work; automatic cloud sync and real AI remain unfinished. The changed-iPhone incident was local-only storage, not evidence that the prior migration erased data.
